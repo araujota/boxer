@@ -1,0 +1,9 @@
+{
+  "mcpServers": {
+    "boxer": {
+      "command": "node",
+      "args": ["dist/server.js"],
+      "cwd": "."
+    }
+  }
+}

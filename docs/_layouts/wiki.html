@@ -1,0 +1,74 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>{{ page.title }} | {{ site.title }} Docs</title>
+  <meta name="description" content="{{ page.description | default: site.description }}">
+  <link rel="stylesheet" href="{{ '/assets/css/style.css' | relative_url }}">
+</head>
+<body>
+  <header class="site-header">
+    <a href="{{ '/' | relative_url }}" class="site-logo">
+      <span class="logo-icon">B</span>
+      Boxer
+    </a>
+    <nav class="header-nav">
+      <a href="{{ '/' | relative_url }}">Home</a>
+      <a href="{{ '/wiki/getting-started/' | relative_url }}" class="active">Docs</a>
+      <a href="https://github.com/your-org/boxer">GitHub</a>
+    </nav>
+  </header>
+
+  <div class="page-wrapper">
+    <nav class="sidebar">
+      <div class="sidebar-section">
+        <div class="sidebar-heading">Getting Started</div>
+        <a class="sidebar-link" href="{{ '/wiki/getting-started/' | relative_url }}">Installation & Setup</a>
+        <a class="sidebar-link" href="{{ '/wiki/quick-start/' | relative_url }}">Quick Start</a>
+        <a class="sidebar-link" href="{{ '/wiki/architecture/' | relative_url }}">Architecture</a>
+      </div>
+      <div class="sidebar-section">
+        <div class="sidebar-heading">Tools</div>
+        <a class="sidebar-link" href="{{ '/wiki/tools-vm/' | relative_url }}">VM Lifecycle</a>
+        <a class="sidebar-link" href="{{ '/wiki/tools-build/' | relative_url }}">Build & Sync</a>
+        <a class="sidebar-link" href="{{ '/wiki/tools-qa/' | relative_url }}">QA & Packaging</a>
+        <a class="sidebar-link" href="{{ '/wiki/tools-testing/' | relative_url }}">Testing & State</a>
+      </div>
+      <div class="sidebar-section">
+        <div class="sidebar-heading">Workflows</div>
+        <a class="sidebar-link" href="{{ '/wiki/workflow-new-package/' | relative_url }}">New Package</a>
+        <a class="sidebar-link" href="{{ '/wiki/workflow-upstream/' | relative_url }}">Upstream Release</a>
+        <a class="sidebar-link" href="{{ '/wiki/workflow-backport/' | relative_url }}">Backport</a>
+        <a class="sidebar-link" href="{{ '/wiki/workflow-qa-pipeline/' | relative_url }}">QA Pipeline</a>
+      </div>
+      <div class="sidebar-section">
+        <div class="sidebar-heading">Reference</div>
+        <a class="sidebar-link" href="{{ '/wiki/smart-sync/' | relative_url }}">Smart Sync Engine</a>
+        <a class="sidebar-link" href="{{ '/wiki/resources-prompts/' | relative_url }}">Resources & Prompts</a>
+        <a class="sidebar-link" href="{{ '/wiki/skills/' | relative_url }}">Skills</a>
+        <a class="sidebar-link" href="{{ '/wiki/error-codes/' | relative_url }}">Error Codes</a>
+        <a class="sidebar-link" href="{{ '/wiki/configuration/' | relative_url }}">Configuration</a>
+      </div>
+    </nav>
+
+    <main class="main-content">
+      {{ content }}
+    </main>
+  </div>
+
+  <footer class="site-footer">
+    <span>Boxer &mdash; Claude Code Plugin for Debian Packaging</span>
+    <span>MIT License</span>
+  </footer>
+
+  <script>
+    document.querySelectorAll('.sidebar-link').forEach(link => {
+      if (link.getAttribute('href') === window.location.pathname ||
+          link.getAttribute('href') === window.location.pathname + '/') {
+        link.classList.add('active');
+      }
+    });
+  </script>
+</body>
+</html>

@@ -1,0 +1,95 @@
+---
+layout: default
+title: Home
+---
+
+<div class="landing-content">
+  <section class="hero">
+    <h1>Boxer</h1>
+    <p class="tagline">
+      A Claude Code plugin that gives Claude full control over Debian package building, testing, and QA &mdash; powered by Lima VMs.
+    </p>
+
+    <div class="hero-stats">
+      <div class="hero-stat">
+        <div class="number">23</div>
+        <div class="label">MCP Tools</div>
+      </div>
+      <div class="hero-stat">
+        <div class="number">6</div>
+        <div class="label">Resources</div>
+      </div>
+      <div class="hero-stat">
+        <div class="number">7</div>
+        <div class="label">Prompts</div>
+      </div>
+      <div class="hero-stat">
+        <div class="number">6</div>
+        <div class="label">Skills</div>
+      </div>
+    </div>
+  </section>
+
+  <h2>What Boxer Does</h2>
+  <p>Boxer creates lightweight Linux VMs via <a href="https://lima-vm.io/">Lima</a> and exposes every step of the Debian packaging lifecycle as MCP tools. Claude can create VMs, detect project structure, build packages, run lintian, execute autopkgtests, manage changelogs, test across distributions, and more &mdash; all without leaving the conversation.</p>
+
+  <div class="card-grid">
+    <a href="/wiki/tools-vm/" class="card">
+      <h3>VM Management <span class="badge badge-blue">7 tools</span></h3>
+      <p>Create, start, stop, destroy, configure, and monitor Lima VMs across Debian and Ubuntu.</p>
+    </a>
+    <a href="/wiki/tools-build/" class="card">
+      <h3>Build & Smart Sync <span class="badge badge-green">5 tools</span></h3>
+      <p>Auto-detect projects, watch for changes, build packages, install, and restart services automatically.</p>
+    </a>
+    <a href="/wiki/tools-qa/" class="card">
+      <h3>QA & Packaging <span class="badge badge-purple">5 tools</span></h3>
+      <p>Run lintian, autopkgtest, piuparts, manage changelogs, and configure apt repositories.</p>
+    </a>
+    <a href="/wiki/tools-testing/" class="card">
+      <h3>Testing & State <span class="badge badge-orange">6 tools</span></h3>
+      <p>Testinfra, BeakerLib, Molecule frameworks. Checkpoint/restore. Multi-distro matrix testing.</p>
+    </a>
+  </div>
+
+  <h2>Core Workflows</h2>
+  <div class="card-grid">
+    <a href="/wiki/workflow-new-package/" class="card">
+      <h3>New Package</h3>
+      <p>Create a Debian package from upstream source. Guided through dh_make, control file, rules, build, and lint.</p>
+    </a>
+    <a href="/wiki/workflow-upstream/" class="card">
+      <h3>Upstream Release</h3>
+      <p>Update to a new upstream version. Handles uscan, dch, quilt refresh, build, and QA checks.</p>
+    </a>
+    <a href="/wiki/workflow-backport/" class="card">
+      <h3>Backport</h3>
+      <p>Backport packages to older distributions with proper version schemes and dependency checking.</p>
+    </a>
+    <a href="/wiki/workflow-qa-pipeline/" class="card">
+      <h3>QA Pipeline</h3>
+      <p>Full quality assurance: lintian, autopkgtest, piuparts, copyright checks, service verification.</p>
+    </a>
+  </div>
+
+  <h2>Quick Start</h2>
+  <pre><code># Install dependencies
+brew install lima tmux
+
+# Clone and build
+git clone https://github.com/your-org/boxer.git
+cd boxer && npm install && npm run build
+
+# Then in Claude Code, use skills:
+/boxer-up my-vm --distro debian --version 12
+/boxer-qa my-vm --changes ../pkg.changes</code></pre>
+
+  <p style="text-align:center; margin-top: 32px;">
+    <a href="/wiki/getting-started/" style="font-size: 16px; font-weight: 600;">Read the full documentation &rarr;</a>
+  </p>
+</div>
+
+<footer class="site-footer landing-footer">
+  <span>Boxer &mdash; Claude Code Plugin for Debian Packaging</span>
+  <span>MIT License</span>
+</footer>

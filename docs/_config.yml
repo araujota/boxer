@@ -1,0 +1,27 @@
+title: Boxer
+description: Live-reload Lima VMs for Debian packaging — a Claude Code plugin
+baseurl: ""
+url: ""
+theme: null
+markdown: kramdown
+highlighter: rouge
+
+collections:
+  wiki:
+    output: true
+    permalink: /wiki/:title/
+
+defaults:
+  - scope:
+      path: ""
+      type: "wiki"
+    values:
+      layout: "wiki"
+
+exclude:
+  - node_modules
+  - dist
+  - src
+  - "*.ts"
+  - "*.json"
+  - "*.yaml"

@@ -1,0 +1,39 @@
+{
+  "name": "boxer",
+  "version": "0.1.0",
+  "description": "Live-reload Lima VM for testing .deb packages",
+  "mcpServers": {
+    "boxer": {
+      "command": "node",
+      "args": ["dist/server.js"],
+      "cwd": "."
+    }
+  },
+  "skills": [
+    {
+      "name": "boxer-up",
+      "path": "skills/boxer-up/SKILL.md"
+    },
+    {
+      "name": "boxer-down",
+      "path": "skills/boxer-down/SKILL.md"
+    },
+    {
+      "name": "boxer-test",
+      "path": "skills/boxer-test/SKILL.md"
+    },
+    {
+      "name": "boxer-qa",
+      "path": "skills/boxer-qa/SKILL.md"
+    },
+    {
+      "name": "boxer-release",
+      "path": "skills/boxer-release/SKILL.md"
+    },
+    {
+      "name": "boxer-matrix",
+      "path": "skills/boxer-matrix/SKILL.md"
+    }
+  ],
+  "hooks": "hooks/hooks.json"
+}
