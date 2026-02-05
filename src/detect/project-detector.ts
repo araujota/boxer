@@ -1,10 +1,12 @@
-import { stat } from "fs/promises";
+import { stat, readFile } from "fs/promises";
+import path from "path";
 import { BoxerError } from "../utils/errors.js";
 import { analyzeDebianProject } from "./debian-analyzer.js";
 import { analyzeDebianRules } from "./rules-analyzer.js";
 import { detectGbp } from "./gbp-detector.js";
 import { detectQuiltFormat } from "./quilt-detector.js";
-import type { ProjectProfile } from "../sync/types.js";
+import { findSpecFile, analyzeRpmProject, detectRpmTestsFromMetadata } from "./rpm-analyzer.js";
+import type { ProjectProfile, DebianProjectProfile, RpmProjectProfile } from "../sync/types.js";
 
 export async function detectProject(projectDir: string): Promise<ProjectProfile> {
   try {
@@ -21,6 +23,42 @@ export async function detectProject(projectDir: string): Promise<ProjectProfile>
       `Project directory not found: ${projectDir}`,
       "PROJECT_DIR_NOT_FOUND"
     );
+  }
+
+  // Try RPM detection first (spec files are more specific indicators)
+  const specFile = await findSpecFile(projectDir);
+  if (specFile) {
+    try {
+      const { rpm, services } = await analyzeRpmProject(projectDir);
+
+      // Read spec content for test detection
+      let hasTests = false;
+      try {
+        const specContent = await readFile(specFile, "utf-8");
+        hasTests = detectRpmTestsFromMetadata(rpm, specContent);
+      } catch {
+        // Can't read spec file for test detection
+      }
+
+      const profile: RpmProjectProfile = {
+        projectType: "rpm",
+        projectDir,
+        rpm,
+        services,
+        primaryService: services.length > 0 ? services[0].serviceName : undefined,
+        buildCommand: `rpmbuild -ba ${path.basename(specFile)}`,
+        buildOutputPattern: "~/rpmbuild/RPMS/**/*.rpm",
+        detectedAt: new Date(),
+        hasTests,
+      };
+
+      return profile;
+    } catch (error) {
+      // RPM detection failed, continue to try Debian
+      if (!(error instanceof BoxerError && error.code === "NOT_RPM_PROJECT")) {
+        throw error;
+      }
+    }
   }
 
   // Try Debian project detection
@@ -46,7 +84,7 @@ export async function detectProject(projectDir: string): Promise<ProjectProfile>
       buildCommand = "dpkg-buildpackage -us -uc -j$(nproc)";
     }
 
-    return {
+    const profile: DebianProjectProfile = {
       projectType: "debian",
       projectDir,
       debian,
@@ -64,10 +102,12 @@ export async function detectProject(projectDir: string): Promise<ProjectProfile>
       isQuilt: quiltProfile.isQuilt,
       patchCount: quiltProfile.patchCount,
     };
+
+    return profile;
   } catch (error) {
     if (error instanceof BoxerError && error.code === "NOT_DEBIAN_PROJECT") {
       throw new BoxerError(
-        `No supported project type detected in ${projectDir}`,
+        `No supported project type detected in ${projectDir}. Expected debian/control or *.spec file.`,
         "UNSUPPORTED_PROJECT"
       );
     }

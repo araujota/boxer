@@ -9,6 +9,12 @@ export type FailureCategory =
   | "permission-error"
   | "disk-space"
   | "timeout"
+  // RPM-specific categories
+  | "rpm-unpackaged-files"
+  | "rpm-build-error"
+  | "rpm-bad-source"
+  | "rpm-spec-error"
+  | "rpm-missing-dep"
   | "unknown";
 
 export interface BuildDiagnosis {
@@ -27,6 +33,7 @@ interface DiagnosticPattern {
 }
 
 const DIAGNOSTIC_PATTERNS: DiagnosticPattern[] = [
+  // Debian/APT patterns
   {
     pattern: /dpkg-checkbuilddeps:\s+Unmet build dependencies:\s+(.+)/,
     category: "missing-build-dep",
@@ -125,6 +132,68 @@ const DIAGNOSTIC_PATTERNS: DiagnosticPattern[] = [
     category: "timeout",
     summary: "Build timed out",
     suggestedFix: () => "Increase buildTimeoutMs or use DEB_BUILD_OPTIONS=nocheck",
+  },
+
+  // RPM-specific patterns
+  {
+    pattern: /error: Failed build dependencies:\s*(.+)/,
+    category: "rpm-missing-dep",
+    summary: "Unmet build dependencies",
+    suggestedFix: (m) => `sudo dnf builddep -y <specfile> or install: ${m[1].trim()}`,
+  },
+  {
+    pattern: /error: Installed \(but unpackaged\) file\(s\) found:\s*([\s\S]*?)(?=error:|$)/,
+    category: "rpm-unpackaged-files",
+    summary: "Files installed but not listed in %files section",
+    suggestedFix: () => "Add missing files to %files section or exclude with %exclude",
+  },
+  {
+    pattern: /RPM build errors:/,
+    category: "rpm-build-error",
+    summary: "RPM build failed with errors",
+    suggestedFix: () => "Check spec file for syntax errors and review build output",
+  },
+  {
+    pattern: /Bad source:\s*(.+)/,
+    category: "rpm-bad-source",
+    summary: "Source file not found or invalid",
+    suggestedFix: (m) => `Download source to SOURCES/: ${m[1]}`,
+  },
+  {
+    pattern: /error:\s*line\s+(\d+):\s*(.+)/,
+    category: "rpm-spec-error",
+    summary: "Spec file syntax error",
+    suggestedFix: (m) => `Fix spec file at line ${m[1]}: ${m[2]}`,
+  },
+  {
+    pattern: /error:\s*%\{(\w+)\}\s*not defined/,
+    category: "rpm-spec-error",
+    summary: "Undefined macro in spec file",
+    suggestedFix: (m) => `Define macro %${m[1]} or check for typo`,
+  },
+  {
+    pattern: /Package\s+(\S+)\s+is not installed/,
+    category: "rpm-missing-dep",
+    summary: "Required package not installed",
+    suggestedFix: (m) => `sudo dnf install -y ${m[1]}`,
+  },
+  {
+    pattern: /No matching package to install:\s*'([^']+)'/,
+    category: "rpm-missing-dep",
+    summary: "Package not found in dnf repositories",
+    suggestedFix: () => "sudo dnf makecache && check package name spelling",
+  },
+  {
+    pattern: /%check.*failed|make check.*Error/i,
+    category: "test-failure",
+    summary: "Test suite failed during RPM build",
+    suggestedFix: () => "Add --without check to rpmbuild or fix failing tests",
+  },
+  {
+    pattern: /error:\s*unpacking of archive failed/,
+    category: "rpm-bad-source",
+    summary: "Failed to unpack source archive",
+    suggestedFix: () => "Verify source tarball integrity and format",
   },
 ];
 

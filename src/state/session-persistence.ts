@@ -1,6 +1,7 @@
 import { readFile, writeFile, readdir, mkdir, unlink } from "fs/promises";
 import { join } from "path";
 import { homedir } from "os";
+import type { SyncResult, ProjectProfile } from "../sync/types.js";
 
 export interface SessionData {
   vmName: string;
@@ -13,6 +14,12 @@ export interface SessionData {
   buildTimeoutMs?: number;
   logStreamerRunning: boolean;
   smartWatcherRunning: boolean;
+  /** Queued file changes not yet processed */
+  pendingChanges?: string[];
+  /** Last sync result for continuity */
+  lastSyncResult?: SyncResult;
+  /** Cached project profile for faster recovery */
+  projectProfile?: ProjectProfile;
 }
 
 function sessionDir(): string {

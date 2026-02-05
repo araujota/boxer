@@ -2,24 +2,42 @@ import { z } from "zod";
 import { limaCopy, limaShell } from "../lima/commands.js";
 import { basename } from "path";
 import { formatToolError, BoxerError } from "../utils/errors.js";
+import { getPackageFormat } from "../lima/images.js";
+import { loadConfig } from "../config/vm-config.js";
 
 export const boxerInstallPackageSchema = z.object({
   name: z.string().min(1).describe("Name of the VM"),
-  debPath: z.string().min(1).describe("Host path to the .deb file or directory containing .deb files"),
-  fixDeps: z.boolean().default(true).describe("Run apt-get install -f after dpkg to fix dependencies"),
+  debPath: z.string().min(1).describe("Host path to the .deb or .rpm file or directory containing package files"),
+  fixDeps: z.boolean().default(true).describe("Run dependency fix after install (apt-get install -f for deb, dnf install for rpm)"),
   binaryPackage: z.string().optional().describe("Find and install a specific binary package by name pattern"),
-  listOnly: z.boolean().default(false).describe("Only list .deb files in the directory without installing"),
+  listOnly: z.boolean().default(false).describe("Only list package files in the directory without installing"),
 });
 
 type BoxerInstallPackageInput = z.infer<typeof boxerInstallPackageSchema>;
 
 export async function boxerInstallPackage(input: BoxerInstallPackageInput) {
   try {
-    // List-only mode: show .deb files in directory
+    // Determine package format from VM config or file extension
+    const config = await loadConfig(input.name);
+    const vmFormat = config ? getPackageFormat(config.distro) : "deb";
+
+    // Detect format from path
+    const pathLower = input.debPath.toLowerCase();
+    let format: "deb" | "rpm" = vmFormat;
+    if (pathLower.endsWith(".deb")) {
+      format = "deb";
+    } else if (pathLower.endsWith(".rpm")) {
+      format = "rpm";
+    }
+
+    const fileExt = format === "rpm" ? ".rpm" : ".deb";
+    const filePattern = format === "rpm" ? "*.rpm" : "*.deb";
+
+    // List-only mode: show package files in directory
     if (input.listOnly) {
       const result = await limaShell(
         input.name,
-        `find '${input.debPath}' -maxdepth 1 -name '*.deb' -printf '%f\\n' 2>/dev/null | sort`
+        `find '${input.debPath}' -maxdepth 1 -name '${filePattern}' -printf '%f\\n' 2>/dev/null | sort`
       );
       const files = result.stdout.trim();
       return {
@@ -27,41 +45,42 @@ export async function boxerInstallPackage(input: BoxerInstallPackageInput) {
           {
             type: "text" as const,
             text: files
-              ? `## .deb files in ${input.debPath}:\n\n${files}`
-              : `No .deb files found in ${input.debPath}`,
+              ? `## ${fileExt} files in ${input.debPath}:\n\n${files}`
+              : `No ${fileExt} files found in ${input.debPath}`,
           },
         ],
       };
     }
 
-    // Binary package mode: find matching .deb by name pattern
+    // Binary package mode: find matching package by name pattern
     if (input.binaryPackage) {
       const dir = input.debPath;
       const findResult = await limaShell(
         input.name,
-        `find '${dir}' -maxdepth 1 -name '${input.binaryPackage}_*.deb' | head -1`
+        `find '${dir}' -maxdepth 1 -name '${input.binaryPackage}_*${fileExt}' -o -name '${input.binaryPackage}-*${fileExt}' | head -1`
       );
       const matchedPath = findResult.stdout.trim();
       if (!matchedPath) {
         throw new BoxerError(
-          `No .deb file matching "${input.binaryPackage}" found in ${dir}`,
+          `No ${fileExt} file matching "${input.binaryPackage}" found in ${dir}`,
           "BINARY_PKG_NOT_FOUND"
         );
       }
 
-      // Install the matched deb directly (it's already in the VM)
-      const installResult = await limaShell(
-        input.name,
-        `sudo dpkg -i '${matchedPath}'`
-      );
+      // Install the matched package directly (it's already in the VM)
+      const installResult = format === "rpm"
+        ? await limaShell(input.name, `sudo dnf install -y '${matchedPath}' || sudo rpm -Uvh '${matchedPath}'`)
+        : await limaShell(input.name, `sudo dpkg -i '${matchedPath}'`);
 
       let fixDepsOutput = "";
       if (input.fixDeps && installResult.exitCode !== 0) {
-        const fixResult = await limaShell(
-          input.name,
-          "sudo apt-get install -f -y -qq"
-        );
-        fixDepsOutput = fixResult.stdout + fixResult.stderr;
+        if (format === "rpm") {
+          const fixResult = await limaShell(input.name, "sudo dnf install -y --best --allowerasing");
+          fixDepsOutput = fixResult.stdout + fixResult.stderr;
+        } else {
+          const fixResult = await limaShell(input.name, "sudo apt-get install -f -y -qq");
+          fixDepsOutput = fixResult.stdout + fixResult.stderr;
+        }
       }
 
       const output = [installResult.stdout, installResult.stderr, fixDepsOutput]
@@ -84,18 +103,35 @@ export async function boxerInstallPackage(input: BoxerInstallPackageInput) {
 
     await limaCopy(input.name, input.debPath, guestPath);
 
-    const installResult = await limaShell(
-      input.name,
-      `sudo dpkg -i ${guestPath}`
-    );
+    let installResult;
+    if (format === "rpm") {
+      // For RPM, prefer dnf as it handles deps, fallback to rpm
+      installResult = await limaShell(
+        input.name,
+        `sudo dnf install -y ${guestPath} || sudo rpm -Uvh ${guestPath}`
+      );
+    } else {
+      installResult = await limaShell(
+        input.name,
+        `sudo dpkg -i ${guestPath}`
+      );
+    }
 
     let fixDepsOutput = "";
     if (input.fixDeps && installResult.exitCode !== 0) {
-      const fixResult = await limaShell(
-        input.name,
-        "sudo apt-get install -f -y -qq"
-      );
-      fixDepsOutput = fixResult.stdout + fixResult.stderr;
+      if (format === "rpm") {
+        const fixResult = await limaShell(
+          input.name,
+          "sudo dnf install -y --best --allowerasing"
+        );
+        fixDepsOutput = fixResult.stdout + fixResult.stderr;
+      } else {
+        const fixResult = await limaShell(
+          input.name,
+          "sudo apt-get install -f -y -qq"
+        );
+        fixDepsOutput = fixResult.stdout + fixResult.stderr;
+      }
     }
 
     const output = [installResult.stdout, installResult.stderr, fixDepsOutput]
@@ -115,10 +151,22 @@ export async function boxerInstallPackage(input: BoxerInstallPackageInput) {
     }
 
     // Verify installation
-    const verifyResult = await limaShell(
-      input.name,
-      `dpkg -s $(dpkg-deb --show --showformat='\${Package}' ${guestPath}) 2>/dev/null | head -5`
-    );
+    let verifyResult;
+    if (format === "rpm") {
+      const pkgName = await limaShell(
+        input.name,
+        `rpm -qp --queryformat '%{NAME}' ${guestPath} 2>/dev/null`
+      );
+      verifyResult = await limaShell(
+        input.name,
+        `rpm -qi ${pkgName.stdout.trim()} 2>/dev/null | head -10`
+      );
+    } else {
+      verifyResult = await limaShell(
+        input.name,
+        `dpkg -s $(dpkg-deb --show --showformat='\${Package}' ${guestPath}) 2>/dev/null | head -5`
+      );
+    }
 
     return {
       content: [

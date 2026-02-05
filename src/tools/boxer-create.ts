@@ -7,6 +7,7 @@ import { limaCreate } from "../lima/commands.js";
 import { setVM } from "../state/vm-state.js";
 import { formatToolError } from "../utils/errors.js";
 import { packageSpecSchema, saveConfig, type VMConfig } from "../config/vm-config.js";
+import { cleanupTempPath } from "../utils/cleanup.js";
 
 export const boxerCreateSchema = z.object({
   name: z.string().min(1).describe("Name for the VM instance"),
@@ -24,6 +25,7 @@ export const boxerCreateSchema = z.object({
 type BoxerCreateInput = z.infer<typeof boxerCreateSchema>;
 
 export async function boxerCreate(input: BoxerCreateInput) {
+  let tmpDir: string | undefined;
   try {
     const yaml = generateLimaYaml({
       name: input.name,
@@ -38,7 +40,7 @@ export async function boxerCreate(input: BoxerCreateInput) {
       arch: input.arch,
     });
 
-    const tmpDir = await mkdtemp(join(tmpdir(), "boxer-"));
+    tmpDir = await mkdtemp(join(tmpdir(), "boxer-"));
     const yamlPath = join(tmpDir, `${input.name}.yaml`);
     await writeFile(yamlPath, yaml, "utf-8");
 
@@ -78,5 +80,10 @@ export async function boxerCreate(input: BoxerCreateInput) {
     };
   } catch (error) {
     return formatToolError(error);
+  } finally {
+    // Clean up temp directory
+    if (tmpDir) {
+      await cleanupTempPath(tmpDir);
+    }
   }
 }

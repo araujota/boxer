@@ -1,7 +1,12 @@
 {
   "name": "boxer",
-  "version": "0.1.0",
-  "description": "Live-reload Lima VM for testing .deb packages",
+  "version": "1.0.0",
+  "description": "Live-reload Lima VMs for building, testing, and QA-checking Linux packages (.deb and .rpm)",
+  "author": {
+    "name": "Tyler Araujo"
+  },
+  "repository": "https://github.com/araujota/boxer",
+  "keywords": ["linux", "packaging", "debian", "rpm", "deb", "fedora", "ubuntu", "lima", "vm"],
   "mcpServers": {
     "boxer": {
       "command": "node",

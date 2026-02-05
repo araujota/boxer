@@ -1,13 +1,40 @@
 {
   "name": "boxer",
-  "version": "0.1.0",
-  "description": "Claude Code plugin for live-reload Lima VM testing of .deb packages",
+  "version": "1.0.0",
+  "description": "Claude Code plugin for live-reload Lima VMs - build, test, and QA Linux packages (.deb and .rpm)",
   "type": "module",
   "main": "dist/server.js",
   "scripts": {
     "build": "tsc",
     "start": "node dist/server.js",
-    "dev": "tsc --watch"
+    "dev": "tsc --watch",
+    "prepublishOnly": "npm run build"
+  },
+  "keywords": [
+    "claude-code",
+    "mcp",
+    "linux",
+    "packaging",
+    "debian",
+    "rpm",
+    "deb",
+    "fedora",
+    "ubuntu",
+    "lima",
+    "vm"
+  ],
+  "author": "Tyler Araujo",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/araujota/boxer.git"
+  },
+  "bugs": {
+    "url": "https://github.com/araujota/boxer/issues"
+  },
+  "homepage": "https://araujota.github.io/boxer",
+  "engines": {
+    "node": ">=18"
   },
   "dependencies": {
     "@modelcontextprotocol/sdk": "^1.12.1",

@@ -3,6 +3,7 @@ import { limaShell } from "../lima/commands.js";
 import { formatToolError, BoxerError } from "../utils/errors.js";
 import { checkLintianInstalled, installLintian } from "../lint/install.js";
 import { parseLintianOutput } from "../lint/parser.js";
+import { getLintCache } from "../lint/cache.js";
 import type { LintianResult, LintianTag } from "../lint/types.js";
 
 export const boxerLintSchema = z.object({
@@ -13,12 +14,40 @@ export const boxerLintSchema = z.object({
   includePedantic: z.boolean().default(false).describe("Include pedantic tags"),
   autoInstall: z.boolean().default(true).describe("Auto-install lintian if missing"),
   timeout: z.number().default(300_000).describe("Timeout in milliseconds"),
+  useCache: z.boolean().default(true).describe("Use cached results if available"),
 });
 
 type BoxerLintInput = z.infer<typeof boxerLintSchema>;
 
 export async function boxerLint(input: BoxerLintInput) {
   try {
+    // Compute file hash for caching
+    let fileHash: string | undefined;
+    if (input.useCache) {
+      const hashResult = await limaShell(
+        input.name,
+        `sha256sum "${input.targetFile}" 2>/dev/null | cut -d' ' -f1`,
+        10_000
+      );
+      if (hashResult.exitCode === 0 && hashResult.stdout.trim()) {
+        fileHash = hashResult.stdout.trim();
+
+        // Check cache
+        const cache = getLintCache();
+        const cached = cache.get(fileHash);
+        if (cached) {
+          return {
+            content: [
+              {
+                type: "text" as const,
+                text: formatLintianResult(cached, true),
+              },
+            ],
+          };
+        }
+      }
+    }
+
     // Check/install lintian
     const installed = await checkLintianInstalled(input.name);
     if (!installed) {
@@ -71,11 +100,17 @@ export async function boxerLint(input: BoxerLintInput) {
       input.targetFile
     );
 
+    // Cache the result
+    if (input.useCache && fileHash) {
+      const cache = getLintCache();
+      cache.set(fileHash, parsed);
+    }
+
     return {
       content: [
         {
           type: "text" as const,
-          text: formatLintianResult(parsed),
+          text: formatLintianResult(parsed, false),
         },
       ],
     };
@@ -84,9 +119,9 @@ export async function boxerLint(input: BoxerLintInput) {
   }
 }
 
-function formatLintianResult(result: LintianResult): string {
+function formatLintianResult(result: LintianResult, fromCache: boolean): string {
   const lines = [
-    `## Lintian Results: ${result.targetFile}`,
+    `## Lintian Results: ${result.targetFile}${fromCache ? " (cached)" : ""}`,
     `Status: ${result.passed ? "PASSED" : "FAILED"}`,
     `Summary: ${result.summary}`,
     "",

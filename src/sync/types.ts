@@ -1,6 +1,9 @@
 import type { FSWatcher } from "chokidar";
 import type { BuildDiagnosis } from "../detect/build-diagnosis.js";
 
+// Package format discriminator
+export type PackageFormat = "deb" | "rpm";
+
 export interface ChangelogEntry {
   packageName: string;
   version: string;
@@ -9,6 +12,29 @@ export interface ChangelogEntry {
   changes: string[];
   maintainer: string;
   date: string;
+}
+
+// RPM-specific types
+export interface RpmChangelogEntry {
+  date: string;        // "Wed Jan 01 2025"
+  author: string;      // "Name <email>"
+  version: string;     // "1.0.0-1"
+  changes: string[];
+}
+
+export interface RpmMetadata {
+  packageName: string;
+  version: string;
+  release: string;
+  epoch?: number;
+  summary: string;
+  license: string;
+  buildRequires: string[];
+  requires: string[];
+  provides: string[];
+  architecture: string;
+  specFile: string;
+  changelog?: RpmChangelogEntry[];
 }
 
 export interface DependencySpec {
@@ -51,25 +77,40 @@ export interface ServiceInfo {
   wantedBy?: string[];
 }
 
-export interface ProjectProfile {
-  projectType: "debian";
+// Base interface for all project profiles
+export interface BaseProjectProfile {
   projectDir: string;
-  debian: DebianMetadata;
   services: ServiceInfo[];
   primaryService?: string;
   buildCommand: string;
   buildOutputPattern: string;
   detectedAt: Date;
+  hasTests?: boolean;
+}
+
+// Debian-specific project profile
+export interface DebianProjectProfile extends BaseProjectProfile {
+  projectType: "debian";
+  debian: DebianMetadata;
   changesFile?: string;
   buildSystem?: string;
   dhAddons?: string[];
   overrideTargets?: string[];
-  hasTests?: boolean;
   gbpDetected?: boolean;
   sourceFormat?: string;
   isQuilt?: boolean;
   patchCount?: number;
 }
+
+// RPM-specific project profile
+export interface RpmProjectProfile extends BaseProjectProfile {
+  projectType: "rpm";
+  rpm: RpmMetadata;
+  mockProfile?: string;
+}
+
+// Discriminated union of all project profile types
+export type ProjectProfile = DebianProjectProfile | RpmProjectProfile;
 
 export enum SyncAction {
   Skip = "Skip",
@@ -100,6 +141,9 @@ export interface SyncResult {
   postActionDurationMs: number;
   totalDurationMs: number;
   debFile?: string;
+  rpmFile?: string;
+  srpmFile?: string;
+  packageFile?: string;  // Unified: .deb or .rpm path
   buildOutput?: string;
   error?: string;
   triggeredBy: string[];

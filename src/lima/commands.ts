@@ -1,5 +1,6 @@
 import { exec, type ExecResult } from "../utils/exec.js";
 import { BoxerError } from "../utils/errors.js";
+import { withRetry, RETRY_PRESETS, isRetryableError } from "../utils/retry.js";
 
 export async function limaCreate(name: string, yamlPath: string): Promise<ExecResult> {
   const result = await exec("limactl", ["create", "--name", name, yamlPath], {
@@ -16,17 +17,28 @@ export async function limaCreate(name: string, yamlPath: string): Promise<ExecRe
 }
 
 export async function limaStart(name: string): Promise<ExecResult> {
-  const result = await exec("limactl", ["start", name], {
-    timeout: 600_000,
-  });
-  if (result.exitCode !== 0) {
-    throw new BoxerError(
-      `Failed to start VM "${name}"`,
-      "LIMA_START_FAILED",
-      result.stderr
-    );
-  }
-  return result;
+  return withRetry(
+    async () => {
+      const result = await exec("limactl", ["start", name], {
+        timeout: 600_000,
+      });
+      if (result.exitCode !== 0) {
+        const error = new BoxerError(
+          `Failed to start VM "${name}"`,
+          "LIMA_START_FAILED",
+          result.stderr
+        );
+        // Check if this is a retryable error
+        if (isRetryableError(error, RETRY_PRESETS.lima.retryableErrors)) {
+          throw error;
+        }
+        // Non-retryable errors should be thrown without retry
+        throw error;
+      }
+      return result;
+    },
+    RETRY_PRESETS.lima
+  );
 }
 
 export async function limaStop(name: string): Promise<ExecResult> {
@@ -93,9 +105,25 @@ export async function limaShell(
   command: string,
   timeout?: number
 ): Promise<ExecResult> {
-  return exec("limactl", ["shell", name, "--", "sh", "-c", command], {
-    timeout: timeout ?? 120_000,
-  });
+  return withRetry(
+    async () => {
+      const result = await exec("limactl", ["shell", name, "--", "sh", "-c", command], {
+        timeout: timeout ?? 120_000,
+      });
+      // Only retry on connection-related failures, not command failures
+      if (result.exitCode !== 0) {
+        const errorText = result.stderr.toLowerCase();
+        const isConnectionError = RETRY_PRESETS.network.retryableErrors.some(
+          (pattern) => errorText.includes(pattern.toLowerCase())
+        );
+        if (isConnectionError) {
+          throw new Error(result.stderr);
+        }
+      }
+      return result;
+    },
+    RETRY_PRESETS.network
+  );
 }
 
 export async function limaCopy(
@@ -103,17 +131,27 @@ export async function limaCopy(
   hostPath: string,
   guestPath: string
 ): Promise<ExecResult> {
-  const result = await exec("limactl", [
-    "copy",
-    hostPath,
-    `${name}:${guestPath}`,
-  ]);
-  if (result.exitCode !== 0) {
-    throw new BoxerError(
-      `Failed to copy file to VM "${name}"`,
-      "LIMA_COPY_FAILED",
-      result.stderr
-    );
-  }
-  return result;
+  return withRetry(
+    async () => {
+      const result = await exec("limactl", [
+        "copy",
+        hostPath,
+        `${name}:${guestPath}`,
+      ]);
+      if (result.exitCode !== 0) {
+        const error = new BoxerError(
+          `Failed to copy file to VM "${name}"`,
+          "LIMA_COPY_FAILED",
+          result.stderr
+        );
+        // Check if this is a retryable network error
+        if (isRetryableError(error, RETRY_PRESETS.network.retryableErrors)) {
+          throw error;
+        }
+        throw error;
+      }
+      return result;
+    },
+    RETRY_PRESETS.network
+  );
 }

@@ -1,7 +1,7 @@
 title: Boxer
-description: Live-reload Lima VMs for Debian packaging — a Claude Code plugin
-baseurl: ""
-url: ""
+description: Live-reload Lima VMs for Linux packaging (.deb and .rpm) — a Claude Code plugin
+baseurl: "/boxer"
+url: "https://araujota.github.io"
 theme: null
 markdown: kramdown
 highlighter: rouge

@@ -22,11 +22,23 @@ import { boxerPiupartsSchema, boxerPiuparts } from "./boxer-piuparts.js";
 import { boxerCheckpointSchema, boxerCheckpoint } from "./boxer-checkpoint.js";
 import { boxerMatrixSchema, boxerMatrix } from "./boxer-matrix.js";
 import { boxerRepoSchema, boxerRepo } from "./boxer-repo.js";
+import { boxerRpmlintSchema, boxerRpmlint } from "./boxer-rpmlint.js";
+import { boxerRpmChangelogSchema, boxerRpmChangelog } from "./boxer-rpm-changelog.js";
+import { boxerInitPackageSchema, boxerInitPackage } from "./boxer-init-package.js";
+import { boxerPkgLintSchema, boxerPkgLint } from "./boxer-pkg-lint.js";
+// New tools from feature audit
+import { boxerUscanSchema, boxerUscan } from "./boxer-uscan.js";
+import { boxerWrapAndSortSchema, boxerWrapAndSort } from "./boxer-wrap-and-sort.js";
+import { boxerBlhcSchema, boxerBlhc } from "./boxer-blhc.js";
+import { boxerVersionCompareSchema, boxerVersionCompare } from "./boxer-version-compare.js";
+import { boxerLicenseCheckSchema, boxerLicenseCheck } from "./boxer-license-check.js";
+import { boxerAuditSchema, boxerAudit } from "./boxer-audit.js";
+import { boxerSbomSchema, boxerSbom } from "./boxer-sbom.js";
 
 export function registerTools(server: McpServer): void {
   server.tool(
     "boxer_create",
-    "Create a new Lima VM for testing .deb packages. Generates a Lima YAML config and provisions the VM with the specified distro and packages.",
+    "Create a new Lima VM for testing .deb or .rpm packages. Supports Debian, Ubuntu, Fedora, CentOS Stream, Rocky, AlmaLinux, and Amazon Linux.",
     boxerCreateSchema.shape,
     async (input) => boxerCreate(boxerCreateSchema.parse(input))
   );
@@ -61,7 +73,7 @@ export function registerTools(server: McpServer): void {
 
   server.tool(
     "boxer_install_package",
-    "Copy a .deb package from the host into the VM and install it with dpkg. Supports listing .deb files and finding specific binary packages.",
+    "Copy a .deb or .rpm package from the host into the VM and install it. Supports listing package files and finding specific binary packages.",
     boxerInstallPackageSchema.shape,
     async (input) => boxerInstallPackage(boxerInstallPackageSchema.parse(input))
   );
@@ -89,7 +101,7 @@ export function registerTools(server: McpServer): void {
 
   server.tool(
     "boxer_watch",
-    "Watch for changes and sync to VM. Legacy mode: watch a directory for .deb files. Smart mode: provide projectDir to auto-detect project type, build in VM, install, and take appropriate post-action (restart service, daemon-reload, fix deps).",
+    "Watch for changes and sync to VM. Legacy mode: watch a directory for package files. Smart mode: provide projectDir to auto-detect project type (deb or rpm), build in VM, install, and take appropriate post-action.",
     boxerWatchSchema.shape,
     async (input) => boxerWatch(boxerWatchSchema.parse(input))
   );
@@ -103,14 +115,14 @@ export function registerTools(server: McpServer): void {
 
   server.tool(
     "boxer_detect",
-    "Analyze a project directory to detect its type, parse debian/control for package metadata, find systemd service files, analyze build system, detect git-buildpackage and quilt format, and report build configuration.",
+    "Analyze a project directory to detect its type (deb or rpm), parse package metadata, find systemd service files, analyze build system, and report build configuration.",
     boxerDetectSchema.shape,
     async (input) => boxerDetect(boxerDetectSchema.parse(input))
   );
 
   server.tool(
     "boxer_list_images",
-    "List available built-in cloud images for VM creation. Optionally filter by distro.",
+    "List available built-in cloud images for VM creation. Supports Debian, Ubuntu, Fedora, CentOS Stream, Rocky, AlmaLinux, and Amazon Linux.",
     boxerListImagesSchema.shape,
     async (input) => boxerListImages(boxerListImagesSchema.parse(input))
   );
@@ -136,7 +148,7 @@ export function registerTools(server: McpServer): void {
     async (input) => boxerTestInit(boxerTestInitSchema.parse(input))
   );
 
-  // New Tier 1 tools
+  // Debian-specific tools
   server.tool(
     "boxer_lint",
     "Run lintian on a .deb or .changes file inside the VM. Returns structured results grouped by severity (error, warning, info, pedantic) with descriptions.",
@@ -158,7 +170,6 @@ export function registerTools(server: McpServer): void {
     async (input) => boxerChangelog(boxerChangelogSchema.parse(input))
   );
 
-  // New Tier 2 tools
   server.tool(
     "boxer_piuparts",
     "Test the install/upgrade/purge lifecycle of a .deb package using piuparts. Returns phase-by-phase results.",
@@ -175,15 +186,101 @@ export function registerTools(server: McpServer): void {
 
   server.tool(
     "boxer_matrix",
-    "Run tests across multiple distro/version targets in parallel. Creates temporary VMs, optionally copies .deb and runs setup, then executes test command in each.",
+    "Run tests across multiple distro/version targets in parallel. Creates temporary VMs, optionally copies package and runs setup, then executes test command in each.",
     boxerMatrixSchema.shape,
     async (input) => boxerMatrix(boxerMatrixSchema.parse(input))
   );
 
   server.tool(
     "boxer_repo",
-    "Manage apt sources, PPAs, and GPG keys inside the VM. Actions: add-ppa, add-source, add-key, list, remove.",
+    "Manage package repositories inside the VM. Actions: add-ppa (Debian/Ubuntu), add-copr (Fedora), add-source, add-key, enable-repo, disable-repo, list, remove.",
     boxerRepoSchema.shape,
     async (input) => boxerRepo(boxerRepoSchema.parse(input))
+  );
+
+  // RPM-specific tools
+  server.tool(
+    "boxer_rpmlint",
+    "Run rpmlint on a .rpm or .spec file inside the VM. Returns structured results with errors and warnings.",
+    boxerRpmlintSchema.shape,
+    async (input) => boxerRpmlint(boxerRpmlintSchema.parse(input))
+  );
+
+  server.tool(
+    "boxer_rpm_changelog",
+    "Manage RPM spec file changelog via rpmdev-bumpspec. Actions: bump (increment version/release), append (add entry to current version).",
+    boxerRpmChangelogSchema.shape,
+    async (input) => boxerRpmChangelog(boxerRpmChangelogSchema.parse(input))
+  );
+
+  // Cross-platform tools
+  server.tool(
+    "boxer_init_package",
+    "Scaffold a new package from template. Supports both deb (debian/ directory) and rpm (spec file) formats. Types: cli, daemon, library, python.",
+    boxerInitPackageSchema.shape,
+    async (input) => boxerInitPackage(boxerInitPackageSchema.parse(input))
+  );
+
+  server.tool(
+    "boxer_pkg_lint",
+    "Unified package linting tool. Automatically delegates to lintian (deb) or rpmlint (rpm) based on file extension or VM distro.",
+    boxerPkgLintSchema.shape,
+    async (input) => boxerPkgLint(boxerPkgLintSchema.parse(input))
+  );
+
+  // Upstream version tracking
+  server.tool(
+    "boxer_uscan",
+    "Check for new upstream releases using debian/watch file. Can report available versions or download new tarballs.",
+    boxerUscanSchema.shape,
+    async (input) => boxerUscan(boxerUscanSchema.parse(input))
+  );
+
+  // Code formatting
+  server.tool(
+    "boxer_wrap_and_sort",
+    "Format debian/control, debian/copyright, and debian/tests/control. Sorts dependencies alphabetically and wraps long lines consistently.",
+    boxerWrapAndSortSchema.shape,
+    async (input) => boxerWrapAndSort(boxerWrapAndSortSchema.parse(input))
+  );
+
+  // Build hardening check
+  server.tool(
+    "boxer_blhc",
+    "Check build logs for missing hardening flags (PIE, RELRO, stack protector, fortify source). Returns structured results with recommendations.",
+    boxerBlhcSchema.shape,
+    async (input) => boxerBlhc(boxerBlhcSchema.parse(input))
+  );
+
+  // Version comparison
+  server.tool(
+    "boxer_version_compare",
+    "Compare package versions using dpkg (deb) or rpmdev-vercmp (rpm). Supports all comparison operators: lt, le, eq, ne, ge, gt.",
+    boxerVersionCompareSchema.shape,
+    async (input) => boxerVersionCompare(boxerVersionCompareSchema.parse(input))
+  );
+
+  // License validation
+  server.tool(
+    "boxer_license_check",
+    "Validate package licenses against SPDX identifiers. Parses debian/copyright or spec License field, scans source files, and suggests SPDX expressions.",
+    boxerLicenseCheckSchema.shape,
+    async (input) => boxerLicenseCheck(boxerLicenseCheckSchema.parse(input))
+  );
+
+  // Security audit
+  server.tool(
+    "boxer_audit",
+    "Audit package dependencies for known vulnerabilities (CVEs) and outdated packages. Queries OSV.dev database and package managers.",
+    boxerAuditSchema.shape,
+    async (input) => boxerAudit(boxerAuditSchema.parse(input))
+  );
+
+  // SBOM generation
+  server.tool(
+    "boxer_sbom",
+    "Generate Software Bill of Materials (SBOM) in SPDX or CycloneDX format. Includes all dependencies with versions and licenses.",
+    boxerSbomSchema.shape,
+    async (input) => boxerSbom(boxerSbomSchema.parse(input))
   );
 }

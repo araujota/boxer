@@ -7,20 +7,20 @@ title: Home
   <section class="hero">
     <h1>Boxer</h1>
     <p class="tagline">
-      A Claude Code plugin that gives Claude full control over Debian package building, testing, and QA &mdash; powered by Lima VMs.
+      A Claude Code plugin that gives Claude full control over Linux package building, testing, and QA &mdash; supporting both <strong>.deb</strong> and <strong>.rpm</strong> packages, powered by Lima VMs.
     </p>
 
     <div class="hero-stats">
       <div class="hero-stat">
-        <div class="number">23</div>
+        <div class="number">34</div>
         <div class="label">MCP Tools</div>
       </div>
       <div class="hero-stat">
-        <div class="number">6</div>
+        <div class="number">8</div>
         <div class="label">Resources</div>
       </div>
       <div class="hero-stat">
-        <div class="number">7</div>
+        <div class="number">8</div>
         <div class="label">Prompts</div>
       </div>
       <div class="hero-stat">
@@ -31,7 +31,7 @@ title: Home
   </section>
 
   <h2>What Boxer Does</h2>
-  <p>Boxer creates lightweight Linux VMs via <a href="https://lima-vm.io/">Lima</a> and exposes every step of the Debian packaging lifecycle as MCP tools. Claude can create VMs, detect project structure, build packages, run lintian, execute autopkgtests, manage changelogs, test across distributions, and more &mdash; all without leaving the conversation.</p>
+  <p>Boxer creates lightweight Linux VMs via <a href="https://lima-vm.io/">Lima</a> and exposes every step of the Linux packaging lifecycle as MCP tools. Claude can create VMs across 14 distro versions, auto-detect project structure, build packages, run lintian/rpmlint, execute autopkgtests, scan for CVEs, generate SBOMs, test across distributions, and more &mdash; all without leaving the conversation.</p>
 
   <div class="card-grid">
     <a href="/wiki/tools-vm/" class="card">
@@ -77,10 +77,14 @@ title: Home
 brew install lima tmux
 
 # Clone and build
-git clone https://github.com/your-org/boxer.git
+git clone https://github.com/araujota/boxer.git
 cd boxer && npm install && npm run build
 
-# Then in Claude Code, use skills:
+# Or install via Claude Code:
+/plugin marketplace add araujota/boxer
+/plugin install boxer@boxer-marketplace
+
+# Then use skills:
 /boxer-up my-vm --distro debian --version 12
 /boxer-qa my-vm --changes ../pkg.changes</code></pre>
 
@@ -90,6 +94,6 @@ cd boxer && npm install && npm run build
 </div>
 
 <footer class="site-footer landing-footer">
-  <span>Boxer &mdash; Claude Code Plugin for Debian Packaging</span>
+  <span>Boxer &mdash; Claude Code Plugin for Linux Packaging</span>
   <span>MIT License</span>
 </footer>

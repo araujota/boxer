@@ -1,0 +1,20 @@
+{
+  "name": "boxer-marketplace",
+  "description": "Linux package development tools for Claude Code",
+  "owner": {
+    "name": "Tyler Araujo",
+    "url": "https://github.com/araujota"
+  },
+  "plugins": [
+    {
+      "name": "boxer",
+      "source": ".",
+      "description": "Live-reload Lima VMs for building, testing, and QA-checking Linux packages (.deb and .rpm). 34 tools, 8 resources, 8 prompts, 6 skills.",
+      "version": "1.0.0",
+      "author": {
+        "name": "Tyler Araujo"
+      },
+      "keywords": ["linux", "packaging", "debian", "rpm", "fedora", "ubuntu", "lima", "vm", "lintian", "rpmlint"]
+    }
+  ]
+}

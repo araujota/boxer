@@ -40,7 +40,9 @@ export async function boxerTestInit(input: BoxerTestInitInput) {
     if (!packageName) {
       try {
         const profile = await detectProject(input.projectDir);
-        packageName = profile.debian?.packageName;
+        packageName = profile.projectType === "debian"
+          ? profile.debian.packageName
+          : profile.rpm.packageName;
       } catch {
         // Detection failed — proceed without package name
       }

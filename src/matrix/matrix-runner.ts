@@ -3,13 +3,17 @@ import { join } from "path";
 import { tmpdir } from "os";
 import { generateLimaYaml } from "../lima/config.js";
 import { limaCreate, limaStart, limaShell, limaDelete, limaCopy } from "../lima/commands.js";
+import { cleanupTempPath } from "../utils/cleanup.js";
 import type { MatrixTarget, MatrixTestResult, MatrixResult } from "./types.js";
 
 export interface MatrixRunOptions {
   debPath?: string;
+  rpmPath?: string;
   setupCommand?: string;
   timeout?: number;
   cleanup?: boolean;
+  /** Maximum number of VMs to create in parallel (default: unlimited) */
+  parallelLimit?: number;
 }
 
 export async function runMatrix(
@@ -20,12 +24,14 @@ export async function runMatrix(
   const cleanup = options?.cleanup ?? true;
   const timeout = options?.timeout ?? 600_000;
   const vmNames: string[] = [];
+  const tempDirs: string[] = [];
 
   // Create and start VMs in parallel
   const createPromises = targets.map(async (target, i) => {
     const vmName = `boxer-matrix-${target.distro}-${target.version}-${i}`;
     vmNames.push(vmName);
 
+    let tmpDir: string | undefined;
     try {
       const yaml = generateLimaYaml({
         name: vmName,
@@ -33,15 +39,23 @@ export async function runMatrix(
         version: target.version,
       });
 
-      const tmpDir = await mkdtemp(join(tmpdir(), "boxer-matrix-"));
+      tmpDir = await mkdtemp(join(tmpdir(), "boxer-matrix-"));
+      tempDirs.push(tmpDir);
       const yamlPath = join(tmpDir, `${vmName}.yaml`);
       await writeFile(yamlPath, yaml, "utf-8");
 
       await limaCreate(vmName, yamlPath);
       await limaStart(vmName);
 
+      // Clean up temp file after VM is created
+      await cleanupTempPath(tmpDir);
+
       return { vmName, target, error: undefined };
     } catch (error) {
+      // Still try to clean up temp dir on error
+      if (tmpDir) {
+        await cleanupTempPath(tmpDir);
+      }
       return {
         vmName,
         target,
@@ -68,9 +82,12 @@ export async function runMatrix(
     }
 
     try {
-      // Copy .deb if provided
+      // Copy .deb or .rpm if provided
       if (options?.debPath) {
         await limaCopy(vm.vmName, options.debPath, "/tmp/test.deb");
+      }
+      if (options?.rpmPath) {
+        await limaCopy(vm.vmName, options.rpmPath, "/tmp/test.rpm");
       }
 
       // Run setup command

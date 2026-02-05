@@ -95,10 +95,14 @@ export async function boxerWatch(input: BoxerWatchInput) {
         smartWatcherRunning: true,
       });
 
+      const packageName = profile.projectType === "debian"
+        ? profile.debian.packageName
+        : profile.rpm.packageName;
       const lines = [
         `Smart sync active for "${input.projectDir}" on VM "${input.name}".`,
         ``,
-        `Package: ${profile.debian.packageName}`,
+        `Project type: ${profile.projectType}`,
+        `Package: ${packageName}`,
         `Build command: ${profile.buildCommand}`,
         `Primary service: ${profile.primaryService ?? "none"}`,
         `Detected services: ${profile.services.map((s) => s.serviceName).join(", ") || "none"}`,

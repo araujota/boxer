@@ -58,7 +58,7 @@ export async function boxerStatus(input: BoxerStatusInput) {
           logStreamer: vm?.logStreamer?.isRunning() ?? false,
           watchDir: vm?.watchDir ?? null,
           smartSync: vm?.smartWatcher?.isRunning()
-            ? `running (package: ${vm.projectProfile?.debian.packageName ?? "unknown"}, syncs: ${vm.smartWatcher.getSyncCount()})`
+            ? `running (package: ${vm.projectProfile?.projectType === "debian" ? vm.projectProfile.debian.packageName : vm.projectProfile?.rpm?.packageName ?? "unknown"}, syncs: ${vm.smartWatcher.getSyncCount()})`
             : "none",
           createdAt: vm?.createdAt?.toISOString() ?? null,
           configInfo,
@@ -82,7 +82,7 @@ export async function boxerStatus(input: BoxerStatusInput) {
             logStreamer: vm.logStreamer?.isRunning() ?? false,
             watchDir: vm.watchDir ?? null,
             smartSync: vm.smartWatcher?.isRunning()
-              ? `running (package: ${vm.projectProfile?.debian.packageName ?? "unknown"}, syncs: ${vm.smartWatcher.getSyncCount()})`
+              ? `running (package: ${vm.projectProfile?.projectType === "debian" ? vm.projectProfile.debian.packageName : vm.projectProfile?.rpm?.packageName ?? "unknown"}, syncs: ${vm.smartWatcher.getSyncCount()})`
               : "none",
             createdAt: vm.createdAt?.toISOString() ?? null,
             configInfo: vm.config

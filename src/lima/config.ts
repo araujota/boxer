@@ -1,5 +1,5 @@
 import { stringify } from "yaml";
-import { getImage, listDistros, imageFromCustomUrl } from "./images.js";
+import { getImage, listDistros, imageFromCustomUrl, getPackageFormat, getPackageManager } from "./images.js";
 import { BoxerError } from "../utils/errors.js";
 import { formatPkgSpec, type PackageSpec } from "../config/vm-config.js";
 
@@ -49,8 +49,13 @@ export function generateLimaYaml(options: LimaConfigOptions): string {
     images = filtered;
   }
 
-  const provisionEntries: Array<{ mode: string; script: string }> = [
-    {
+  const packageFormat = getPackageFormat(options.distro);
+  const pm = getPackageManager(options.distro);
+  const provisionEntries: Array<{ mode: string; script: string }> = [];
+
+  if (packageFormat === "deb") {
+    // APT-based provisioning (Debian/Ubuntu)
+    provisionEntries.push({
       mode: "system",
       script: [
         "#!/bin/bash",
@@ -58,34 +63,71 @@ export function generateLimaYaml(options: LimaConfigOptions): string {
         "apt-get update -qq",
         "apt-get install -y -qq systemd-journal-remote",
       ].join("\n"),
-    },
-  ];
+    });
 
-  // ccache setup (default: enabled)
-  const enableCcache = options.enableCcache ?? true;
-  if (enableCcache) {
+    // ccache setup for deb (default: enabled)
+    const enableCcache = options.enableCcache ?? true;
+    if (enableCcache) {
+      provisionEntries.push({
+        mode: "system",
+        script: [
+          "#!/bin/bash",
+          "set -eux -o pipefail",
+          "apt-get install -y -qq ccache",
+          'echo "export PATH=/usr/lib/ccache:$PATH" >> /etc/profile.d/ccache.sh',
+          "chmod +x /etc/profile.d/ccache.sh",
+        ].join("\n"),
+      });
+    }
+
+    if (options.packages && options.packages.length > 0) {
+      const pkgArgs = options.packages.map((p) => formatPkgSpec(p.name, p.version));
+      provisionEntries.push({
+        mode: "system",
+        script: [
+          "#!/bin/bash",
+          "set -eux -o pipefail",
+          `apt-get install -y -qq ${pkgArgs.join(" ")}`,
+        ].join("\n"),
+      });
+    }
+  } else {
+    // DNF/YUM-based provisioning (Fedora/RHEL/CentOS/Rocky/Alma/Amazon Linux)
     provisionEntries.push({
       mode: "system",
       script: [
         "#!/bin/bash",
         "set -eux -o pipefail",
-        "apt-get install -y -qq ccache",
-        'echo "export PATH=/usr/lib/ccache:$PATH" >> /etc/profile.d/ccache.sh',
-        "chmod +x /etc/profile.d/ccache.sh",
+        `${pm} install -y systemd-journal-remote`,
       ].join("\n"),
     });
-  }
 
-  if (options.packages && options.packages.length > 0) {
-    const pkgArgs = options.packages.map((p) => formatPkgSpec(p.name, p.version));
-    provisionEntries.push({
-      mode: "system",
-      script: [
-        "#!/bin/bash",
-        "set -eux -o pipefail",
-        `apt-get install -y -qq ${pkgArgs.join(" ")}`,
-      ].join("\n"),
-    });
+    // ccache setup for rpm (default: enabled)
+    const enableCcache = options.enableCcache ?? true;
+    if (enableCcache) {
+      provisionEntries.push({
+        mode: "system",
+        script: [
+          "#!/bin/bash",
+          "set -eux -o pipefail",
+          `${pm} install -y ccache`,
+          'echo "export PATH=/usr/lib64/ccache:$PATH" >> /etc/profile.d/ccache.sh',
+          "chmod +x /etc/profile.d/ccache.sh",
+        ].join("\n"),
+      });
+    }
+
+    if (options.packages && options.packages.length > 0) {
+      const pkgArgs = options.packages.map((p) => formatPkgSpec(p.name, p.version));
+      provisionEntries.push({
+        mode: "system",
+        script: [
+          "#!/bin/bash",
+          "set -eux -o pipefail",
+          `${pm} install -y ${pkgArgs.join(" ")}`,
+        ].join("\n"),
+      });
+    }
   }
 
   if (options.provisionScripts) {

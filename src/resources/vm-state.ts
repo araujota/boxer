@@ -61,8 +61,14 @@ export function registerVmStateResource(server: McpServer): void {
         if (vm.projectProfile) {
           lines.push("");
           lines.push("## Project Profile");
-          lines.push(`- Package: ${vm.projectProfile.debian.packageName}`);
-          lines.push(`- Binary packages: ${vm.projectProfile.debian.binaryPackages.join(", ")}`);
+          lines.push(`- Type: ${vm.projectProfile.projectType}`);
+          if (vm.projectProfile.projectType === "debian") {
+            lines.push(`- Package: ${vm.projectProfile.debian.packageName}`);
+            lines.push(`- Binary packages: ${vm.projectProfile.debian.binaryPackages.join(", ")}`);
+          } else {
+            lines.push(`- Package: ${vm.projectProfile.rpm.packageName}`);
+            lines.push(`- Version: ${vm.projectProfile.rpm.version}-${vm.projectProfile.rpm.release}`);
+          }
           lines.push(`- Build command: ${vm.projectProfile.buildCommand}`);
           lines.push(`- Primary service: ${vm.projectProfile.primaryService ?? "none"}`);
         }

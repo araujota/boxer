@@ -10,6 +10,7 @@ import { stopWatcher } from "../watcher/file-watcher.js";
 import { LogStreamer } from "../logs/log-streamer.js";
 import { formatToolError } from "../utils/errors.js";
 import { BoxerError } from "../utils/errors.js";
+import { cleanupTempPath } from "../utils/cleanup.js";
 import {
   packageSpecSchema,
   loadConfig,
@@ -136,12 +137,20 @@ async function applyColdChanges(name: string, update: VMConfigUpdate, mergedDist
     provisionScripts: mergedProvisionScripts,
   });
 
-  const tmpDir = await mkdtemp(join(tmpdir(), "boxer-"));
-  const yamlPath = join(tmpDir, `${name}.yaml`);
-  await writeFile(yamlPath, yaml, "utf-8");
+  let tmpDir: string | undefined;
+  try {
+    tmpDir = await mkdtemp(join(tmpdir(), "boxer-"));
+    const yamlPath = join(tmpDir, `${name}.yaml`);
+    await writeFile(yamlPath, yaml, "utf-8");
 
-  await limaCreate(name, yamlPath);
-  await limaStart(name);
+    await limaCreate(name, yamlPath);
+    await limaStart(name);
+  } finally {
+    // Clean up temp directory
+    if (tmpDir) {
+      await cleanupTempPath(tmpDir);
+    }
+  }
 
   // Recreate tmux and log streamer
   await createTmuxSession(name);
